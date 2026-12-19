@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تخزين المواد الأولية</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Hide number input arrows for clean direct numeric input */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* Print Styles for clean A4 output */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 15mm;
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            main {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .table-card {
+                box-shadow: none !important;
+                border: none !important;
+                border-radius: 0 !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            th, td {
+                border: 1px solid #334155 !important;
+                padding: 10px 14px !important;
+                color: #000000 !important;
+                background-color: #ffffff !important;
+            }
+            thead th {
+                background-color: #f1f5f9 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                font-weight: 700 !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header (Hidden when printing) -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-20">
+        <div class="max-w-4xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-slate-800 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-boxes-stacked text-lg"></i>
+                </div>
+                <h1 class="text-xl font-bold text-slate-900">تخزين المواد الأولية</h1>
+            </div>
+
+            <!-- Print A4 Button -->
+            <button onclick="printInventory()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 text-sm cursor-pointer">
+                <i class="fa-solid fa-print"></i>
+                <span>طباعة الجرد (A4)</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 space-y-5">
+
+        <!-- Print-Only Header (Visible only on A4 paper) -->
+        <div class="print-only hidden mb-6 border-b-2 border-slate-800 pb-4">
+            <div class="flex justify-between items-end">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900">كشف جرد المواد الأولية</h1>
+                    <p class="text-sm text-slate-600 mt-1">قائمة المواد المتوفرة حالياً في المخزن</p>
+                </div>
+                <div class="text-left text-sm text-slate-700">
+                    <p>التاريخ: <span id="printDate" class="font-bold"></span></p>
+                    <p>عدد الأصناف: <span id="printCount" class="font-bold"></span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. Search Bar (Top, Hidden on Print) -->
+        <section class="no-print">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="searchInput" oninput="renderTable()" placeholder="ابحث عن أي مادة بالاسم فوراً..."
+                    class="w-full pr-11 pl-4 py-3 bg-white rounded-xl border border-slate-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none shadow-sm text-sm transition">
+            </div>
+        </section>
+
+        <!-- 2. Simple Add Material Form (Name & Quantity Only, Hidden on Print) -->
+        <section class="no-print bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <form id="addForm" onsubmit="handleAddMaterial(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <!-- Material Name -->
+                <div class="sm:col-span-6">
+                    <label for="matName" class="block text-sm font-semibold text-slate-700 mb-1.5">اسم المادة</label>
+                    <input type="text" id="matName" required placeholder="مثال: خشب بلوط طبيعي"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-sm transition">
+                </div>
+
+                <!-- Quantity (Direct numeric input) -->
+                <div class="sm:col-span-3">
+                    <label for="matQty" class="block text-sm font-semibold text-slate-700 mb-1.5">الكمية</label>
+                    <input type="number" id="matQty" step="any" min="0" required placeholder="0" inputmode="decimal"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-sm font-bold text-slate-900 transition">
+                </div>
+
+                <!-- Add Button -->
+                <div class="sm:col-span-3">
+                    <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 text-sm cursor-pointer">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>إضافة المادة</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- 3. Inventory Table -->
+        <section class="table-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 text-sm border-b border-slate-200">
+                            <th class="px-5 py-3.5 font-bold">اسم المادة</th>
+                            <th class="px-5 py-3.5 font-bold text-center w-40">الكمية</th>
+                            <th class="no-print px-5 py-3.5 font-bold text-center w-36">إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-200 text-sm">
+                        <!-- Dynamic rows -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden py-12 text-center no-print">
+                <i class="fa-solid fa-box-open text-3xl text-slate-300 mb-2"></i>
+                <p class="text-slate-500 text-sm font-medium">لا توجد مواد مخزنة مطابقة للبحث.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Edit Quantity Modal (Hidden on Print) -->
+    <div id="editModal" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-900">تعديل الكمية</h3>
+                <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="saveEditedQty(event)" class="p-5 space-y-4">
+                <div>
+                    <p class="text-xs text-slate-500">المادة:</p>
+                    <p id="editMatName" class="font-bold text-slate-900 text-base mt-0.5"></p>
+                </div>
+                <div>
+                    <label for="editQtyInput" class="block text-sm font-semibold text-slate-700 mb-1.5">الكمية الجديدة</label>
+                    <input type="number" id="editQtyInput" step="any" min="0" required inputmode="decimal"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 outline-none text-lg font-bold text-center">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer">
+                        حفظ التعديل
+                    </button>
+                    <button type="button" onclick="closeEditModal()" class="px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm transition cursor-pointer">
+                        إلغاء
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Subtle Toast Notification -->
+    <div id="toast" class="no-print hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-2.5 rounded-xl shadow-lg text-sm font-medium"></div>
+
+    <script>
+        const STORAGE_KEY = 'simple_raw_materials_v1';
+        let materials = [];
+        let editingId = null;
+
+        // Load data on startup
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderTable();
+        });
+
+        // Load from localStorage
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    materials = JSON.parse(saved);
+                } catch (e) {
+                    materials = [];
+                }
+            }
+        }
+
+        // Save to localStorage
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(materials));
+        }
+
+        // Show Toast Message (no alert/confirm)
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2500);
+        }
+
+        // Format numbers in English digits (0-9)
+        function formatNumber(num) {
+            return Number(num).toLocaleString('en-US', { maximumFractionDigits: 3 });
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Render Table with Instant Search Filtering
+        function renderTable() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const tbody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+
+            const filtered = materials.filter(item =>
+                item.name.toLowerCase().includes(query)
+            );
+
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                filtered.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50 transition';
+                    tr.innerHTML = `
+                        <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(item.name)}</td>
+                        <td class="px-5 py-3.5 text-center font-bold text-slate-800">${formatNumber(item.qty)}</td>
+                        <td class="no-print px-5 py-3.5 text-center">
+                            <div class="inline-flex items-center gap-2">
+                                <button onclick="openEditModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 text-xs font-bold transition cursor-pointer" title="تعديل الكمية">
+                                    تعديل
+                                </button>
+                                <button onclick="deleteMaterial('${item.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 text-xs font-bold transition cursor-pointer" title="حذف المادة">
+                                    حذف
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        // Add New Material
+        function handleAddMaterial(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('matName');
+            const qtyInput = document.getElementById('matQty');
+
+            const name = nameInput.value.trim();
+            const qty = parseFloat(qtyInput.value);
+
+            if (!name || isNaN(qty) || qty < 0) return;
+
+            materials.unshift({
+                id: Date.now().toString(),
+                name,
+                qty
+            });
+
+            saveData();
+            renderTable();
+            event.target.reset();
+            nameInput.focus();
+            showToast('تمت إضافة المادة بنجاح');
+        }
+
+        // Delete Material
+        function deleteMaterial(id) {
+            materials = materials.filter(item => item.id !== id);
+            saveData();
+            renderTable();
+            showToast('تم حذف المادة');
+        }
+
+        // Open Edit Quantity Modal
+        function openEditModal(id) {
+            const item = materials.find(m => m.id === id);
+            if (!item) return;
+
+            editingId = id;
+            document.getElementById('editMatName').textContent = item.name;
+            document.getElementById('editQtyInput').value = item.qty;
+            document.getElementById('editModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('editQtyInput').focus(), 50);
+        }
+
+        // Close Edit Modal
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+            editingId = null;
+        }
+
+        // Save Edited Quantity
+        function saveEditedQty(event) {
+            event.preventDefault();
+            const newQty = parseFloat(document.getElementById('editQtyInput').value);
+            if (isNaN(newQty) || newQty < 0) return;
+
+            const item = materials.find(m => m.id === editingId);
+            if (item) {
+                item.qty = newQty;
+                saveData();
+                renderTable();
+                showToast('تم تحديث الكمية بنجاح');
+            }
+            closeEditModal();
+        }
+
+        // Print A4 Inventory Report
+        function printInventory() {
+            const now = new Date();
+            document.getElementById('printDate').textContent = now.toLocaleDateString('en-GB');
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const visibleCount = materials.filter(item => item.name.toLowerCase().includes(query)).length;
+            document.getElementById('printCount').textContent = visibleCount.toLocaleString('en-US');
+            window.print();
+        }
+    </script>
+</body>
+</html>
